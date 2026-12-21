@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg-base: #0B1020;
+  --color-bg-panel: #131B33;
+  --color-bg-elevated: #1B2647;
+  --color-accent-cyan: #00F0FF;
+  --color-accent-red: #FF2E54;
+  --color-accent-amber: #FFB800;
+  --color-accent-emerald: #00E676;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: #0B1020;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Custom thin scrollbars for code & trace terminals */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(11, 16, 32, 0.6);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 240, 255, 0.25);
+  border-radius: 9999px;
+}
+
+@keyframes hotfix-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-4px, 2px, 0); }
+  50% { transform: translate3d(4px, -2px, 0); }
+  75% { transform: translate3d(-3px, -1px, 0); }
+}
+
+.animate-hotfix-shake {
+  animation: hotfix-shake 120ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}

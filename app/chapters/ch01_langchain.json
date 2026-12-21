@@ -1,0 +1,197 @@
+{
+  "id": "ch01_langchain",
+  "order": 1,
+  "tier": 1,
+  "title": "LangChain & LLM 파이프라인",
+  "subtitle": "LCEL 체인, 구조화 출력, 재시도/타임아웃 프로덕션 핫픽스",
+  "scenarios": [
+    {
+      "id": "lc_01_lcel_parser",
+      "engine": "CODE_SNIPER",
+      "title": "LCEL 출력이 AIMessage 객체로 깨짐",
+      "prompt": "API 응답이 문자열이 아니라 AIMessage 객체로 반환되어 JSON 직렬화 에러가 터졌습니다. 누락된 파이프 라인을 패치하세요.",
+      "code_lines": [
+        "from langchain_core.prompts import ChatPromptTemplate",
+        "from langchain_core.output_parsers import StrOutputParser",
+        "prompt = ChatPromptTemplate.from_template('요약해줘: {text}')",
+        "chain = prompt | llm",
+        "result: str = chain.invoke({'text': doc})"
+      ],
+      "fix_line": 4,
+      "options": [
+        "chain = prompt | llm | StrOutputParser()",
+        "chain = StrOutputParser() | prompt | llm",
+        "chain = prompt + llm"
+      ],
+      "answer_idx": 0,
+      "trace_success": "[200 OK] LCEL pipe emitted clean str payload (142ms).",
+      "trace_fail": "TypeError: Object of type AIMessage is not JSON serializable",
+      "explanation": "LCEL에서는 모델 뒤에 `StrOutputParser()`를 파이프(`|`)로 연결해야 `AIMessage`에서 순수 문자열(`content`)을 추출합니다.",
+      "reward_tokens": 120,
+      "buff_hooks": {
+        "hint_lines": [4]
+      }
+    },
+    {
+      "id": "lc_02_prompt_injection_var",
+      "engine": "CODE_SNIPER",
+      "title": "프롬프트 템플릿 변수 KeyError 장애",
+      "prompt": "유저 입력 JSON 예시에 중괄호 `{}`가 들어가 템플릿 변수로 오인되었습니다. 에러 라인을 수정하세요.",
+      "code_lines": [
+        "from langchain_core.prompts import ChatPromptTemplate",
+        "prompt = ChatPromptTemplate.from_messages([",
+        "    ('system', 'Return JSON like {\"status\": \"ok\"}'),",
+        "    ('human', '{query}')",
+        "])",
+        "msg = prompt.invoke({'query': '서버 상태 알려줘'})"
+      ],
+      "fix_line": 3,
+      "options": [
+        "    ('system', 'Return JSON like {{\"status\": \"ok\"}}'),",
+        "    ('system', 'Return JSON like [\"status\": \"ok\"]'),",
+        "    ('system', 'Return JSON like {status: ok}'),"
+      ],
+      "answer_idx": 0,
+      "trace_success": "[200 OK] Escaped JSON braces rendered without template collision.",
+      "trace_fail": "KeyError: 'Input to ChatPromptTemplate is missing variables {\\'\"status\"\\'}'",
+      "explanation": "LangChain 프롬프트 문자열 안의 리터럴 중괄호는 `{{`와 `}}`로 이중 이스케이프해야 변수로 해석되지 않습니다.",
+      "reward_tokens": 130,
+      "buff_hooks": {
+        "hint_lines": [3]
+      }
+    },
+    {
+      "id": "lc_03_structured_output",
+      "engine": "CODE_SNIPER",
+      "title": "Pydantic 구조화 출력 파싱 실패",
+      "prompt": "LLM이 마크다운 코드블록(```json)을 섞어 보내 파서가 죽고 있습니다. 모델 레벨 구조화 출력을 적용하세요.",
+      "code_lines": [
+        "class Ticket(BaseModel):",
+        "    severity: Literal['low', 'high']",
+        "    summary: str",
+        "structured_llm = llm.bind(Ticket)",
+        "ticket = structured_llm.invoke(user_log)"
+      ],
+      "fix_line": 4,
+      "options": [
+        "structured_llm = llm.with_structured_output(Ticket)",
+        "structured_llm = llm.invoke(Ticket)",
+        "structured_llm = Ticket(llm)"
+      ],
+      "answer_idx": 0,
+      "trace_success": "[200 OK] Validated Ticket(severity='high') via structured output.",
+      "trace_fail": "AttributeError: 'RunnableBinding' returned raw string instead of Ticket",
+      "explanation": "`llm.with_structured_output(Schema)`를 사용하면 함수 호출/JSON Schema 모드로 Pydantic 모델 인스턴스를 안전하게 반환받습니다.",
+      "reward_tokens": 140,
+      "buff_hooks": {
+        "hint_lines": [4]
+      }
+    },
+    {
+      "id": "lc_04_rate_limit_retry",
+      "engine": "CODE_SNIPER",
+      "title": "429 RateLimit 폭주로 배치 작업 중단",
+      "prompt": "외부 LLM API가 간헐적 429를 반환할 때 즉시 크래시됩니다. Runnable 레벨 지수 백오프 재시도를 붙이세요.",
+      "code_lines": [
+        "chain = prompt | llm | StrOutputParser()",
+        "safe_chain = chain",
+        "results = safe_chain.batch(docs, config={'max_concurrency': 4})"
+      ],
+      "fix_line": 2,
+      "options": [
+        "safe_chain = chain.with_retry(stop_after_attempt=3)",
+        "safe_chain = chain.with_config(retry=False)",
+        "safe_chain = chain.stream(stop_after_attempt=3)"
+      ],
+      "answer_idx": 0,
+      "trace_success": "[200 OK] Transient 429 recovered on retry #2; batch completed 100%.",
+      "trace_fail": "RateLimitError: 429 Too Many Requests - Batch aborted at item 12/50",
+      "explanation": "`Runnable.with_retry(stop_after_attempt=3)`는 일시적인 네트워크/429 오류 시 지수 백오프로 안전하게 재시도합니다.",
+      "reward_tokens": 150,
+      "buff_hooks": {
+        "hint_lines": [2]
+      }
+    },
+    {
+      "id": "lc_05_tuning_json_stability",
+      "engine": "TUNING_CONSOLE",
+      "title": "JSON 추출 에이전트 환각 급증",
+      "prompt": "Temperature가 너무 높고 max_tokens가 부족해 JSON이 중간에 잘립니다. 두 파라미터를 안정 구간으로 튜닝하세요.",
+      "params": [
+        {
+          "id": "temperature",
+          "label": "Temperature",
+          "unit": "",
+          "min": 0,
+          "max": 2,
+          "step": 0.1,
+          "initial": 1.6,
+          "safe_range": [0.0, 0.3]
+        },
+        {
+          "id": "max_tokens",
+          "label": "Max Tokens",
+          "unit": " tok",
+          "min": 64,
+          "max": 2048,
+          "step": 64,
+          "initial": 128,
+          "safe_range": [512, 1024]
+        }
+      ],
+      "trace_success": "[STABLE] JSON schema parse rate recovered to 99.4% (avg 410 tok).",
+      "trace_fail": "JSONDecodeError: Unterminated string starting at line 12 (truncated).",
+      "explanation": "구조화 JSON 추출에는 낮은 Temperature(0.0~0.3)와 충분한 출력 토큰 버퍼(512~1024)가 필수입니다.",
+      "reward_tokens": 150,
+      "buff_hooks": {
+        "safe_range_bonus": 0.2
+      }
+    },
+    {
+      "id": "lc_06_tuning_batch_timeout",
+      "engine": "TUNING_CONSOLE",
+      "title": "워커 동시성 과부하 및 타임아웃 조정",
+      "prompt": "max_concurrency가 너무 높아 429가 터지고, request_timeout이 너무 짧아 정상 응답도 끊깁니다. 적정 SLA 구간에 맞추세요.",
+      "params": [
+        {
+          "id": "concurrency",
+          "label": "Max Concurrency",
+          "unit": " req",
+          "min": 1,
+          "max": 32,
+          "step": 1,
+          "initial": 28,
+          "safe_range": [4, 10]
+        },
+        {
+          "id": "timeout",
+          "label": "Request Timeout",
+          "unit": "s",
+          "min": 2,
+          "max": 60,
+          "step": 2,
+          "initial": 4,
+          "safe_range": [16, 30]
+        }
+      ],
+      "trace_success": "[STABLE] Queue throughput balanced at 8 req/s with 0% timeout errors.",
+      "trace_fail": "APITimeoutError: Request timed out after 4.0s under 28x concurrency spike.",
+      "explanation": "LLM 호출은 응답 편차가 크므로 적절한 동시성 제한(4~10)과 15~30초 수준의 타임아웃이 필요합니다.",
+      "reward_tokens": 160,
+      "buff_hooks": {
+        "safe_range_bonus": 0.2
+      }
+    }
+  ],
+  "boss": {
+    "name": "김민수 CTO",
+    "role": "Series-A AI 스타트업 CTO",
+    "hp": 3,
+    "time_limit_sec": 60,
+    "scenario_ids": [
+      "lc_01_lcel_parser",
+      "lc_05_tuning_json_stability",
+      "lc_03_structured_output"
+    ]
+  }
+}

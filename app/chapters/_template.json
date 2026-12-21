@@ -1,0 +1,67 @@
+{
+  "id": "ch00_template",
+  "order": 99,
+  "tier": 1,
+  "title": "Chapter Template (Ignored by Loader)",
+  "subtitle": "파일명이 '_'로 시작하므로 로더와 CI 검증기에서 자동 무시됩니다.",
+  "scenarios": [
+    {
+      "id": "tpl_code_sniper_01",
+      "engine": "CODE_SNIPER",
+      "title": "템플릿 코드 스나이퍼",
+      "prompt": "문제가 있는 라인을 찾아 올바른 코드로 패치하세요.",
+      "code_lines": [
+        "from langchain_openai import ChatOpenAI",
+        "llm = ChatOpenAI(model='gpt-4o-mini', temperature=2.5)",
+        "res = llm.invoke('hello')",
+        "print(res.content)"
+      ],
+      "fix_line": 2,
+      "options": [
+        "llm = ChatOpenAI(model='gpt-4o-mini', temperature=0.2)",
+        "llm = ChatOpenAI(model='gpt-4o-mini', temperature=-1.0)",
+        "llm = ChatOpenAI(model='gpt-4o-mini', max_tokens=0)"
+      ],
+      "answer_idx": 0,
+      "trace_success": "[200 OK] LLM response stabilized with temperature=0.2",
+      "trace_fail": "BadRequestError: temperature must be between 0 and 2",
+      "explanation": "OpenAI API의 temperature는 0~2 범위여야 하며, 실무 프로덕션에서는 0.0~0.3이 안정적입니다.",
+      "reward_tokens": 100,
+      "buff_hooks": {
+        "hint_lines": [2]
+      }
+    },
+    {
+      "id": "tpl_tuning_01",
+      "engine": "TUNING_CONSOLE",
+      "title": "템플릿 튜닝 콘솔",
+      "prompt": "파라미터를 안전 구간에 맞춰 350ms 동안 유지하세요.",
+      "params": [
+        {
+          "id": "temperature",
+          "label": "Temperature",
+          "unit": "",
+          "min": 0,
+          "max": 2,
+          "step": 0.1,
+          "initial": 1.8,
+          "safe_range": [0.1, 0.4]
+        }
+      ],
+      "trace_success": "[STABLE] Inference parameters locked inside SLA window.",
+      "trace_fail": "HallucinationSpikeError: Output variance exceeded threshold.",
+      "explanation": "낮은 temperature는 JSON 출력 및 사실 기반 응답의 일관성을 높입니다.",
+      "reward_tokens": 120,
+      "buff_hooks": {
+        "safe_range_bonus": 0.2
+      }
+    }
+  ],
+  "boss": {
+    "name": "Template Reviewer",
+    "role": "QA Lead",
+    "hp": 2,
+    "time_limit_sec": 60,
+    "scenario_ids": ["tpl_code_sniper_01", "tpl_tuning_01"]
+  }
+}

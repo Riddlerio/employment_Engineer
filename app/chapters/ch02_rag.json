@@ -1,0 +1,193 @@
+{
+  "id": "ch02_rag",
+  "order": 2,
+  "tier": 2,
+  "title": "RAG & VectorDB 실전 튜닝",
+  "subtitle": "청킹 전략, 메타데이터 필터, 하이브리드 검색 정확도 복구",
+  "scenarios": [
+    {
+      "id": "rag_01_chunk_overlap",
+      "engine": "CODE_SNIPER",
+      "title": "청크 경계 문맥 단절로 검색 누락",
+      "prompt": "문서 분할 시 overlap이 0이고 chunk_size가 너무 작아 핵심 문장이 잘렸습니다. 스플리터 설정 라인을 수정하세요.",
+      "code_lines": [
+        "from langchain_text_splitters import RecursiveCharacterTextSplitter",
+        "splitter = RecursiveCharacterTextSplitter(",
+        "    chunk_size=50, chunk_overlap=0",
+        ")",
+        "chunks = splitter.split_documents(raw_docs)"
+      ],
+      "fix_line": 3,
+      "options": [
+        "    chunk_size=800, chunk_overlap=120",
+        "    chunk_size=20, chunk_overlap=100",
+        "    chunk_size=50, chunk_overlap=-10"
+      ],
+      "answer_idx": 0,
+      "trace_success": "[200 OK] Recall@5 jumped from 41% to 88% with 800/120 chunking.",
+      "trace_fail": "RetrievalMissWarning: Context sentence split across chunk boundary.",
+      "explanation": "일반 문서 RAG에서는 500~1000자 청크에 10~20% 오버랩을 두어야 경계 문맥 손실을 막을 수 있습니다.",
+      "reward_tokens": 170,
+      "buff_hooks": {
+        "hint_lines": [3]
+      }
+    },
+    {
+      "id": "rag_02_metadata_filter",
+      "engine": "CODE_SNIPER",
+      "title": "타 테넌트 문서가 검색 결과에 노출됨",
+      "prompt": "멀티테넌트 VectorDB 검색에서 tenant_id 필터가 빠져 보안 사고가 발생했습니다. 검색 호출을 핫픽스하세요.",
+      "code_lines": [
+        "def search_docs(store, query: str, tenant_id: str):",
+        "    docs = store.similarity_search(query, k=4)",
+        "    return docs"
+      ],
+      "fix_line": 2,
+      "options": [
+        "    docs = store.similarity_search(query, k=4, filter={'tenant_id': tenant_id})",
+        "    docs = store.similarity_search(query, k=100)",
+        "    docs = store.delete(filter={'tenant_id': tenant_id})"
+      ],
+      "answer_idx": 0,
+      "trace_success": "[200 OK] Tenant isolation verified: 0 cross-tenant leaks.",
+      "trace_fail": "SecurityAlert: Retrieved doc owned by tenant_B for tenant_A query!",
+      "explanation": "멀티테넌트 RAG에서는 반드시 VectorDB 쿼리 단계에서 메타데이터 필터(`filter={'tenant_id': ...}`)로 격리해야 합니다.",
+      "reward_tokens": 185,
+      "buff_hooks": {
+        "hint_lines": [2]
+      }
+    },
+    {
+      "id": "rag_03_context_grounding",
+      "engine": "CODE_SNIPER",
+      "title": "검색 실패 시 LLM이 지어낸 답변 반환",
+      "prompt": "관련 문서가 없는데도 모델이 정책을 지어냅니다. 시스템 프롬프트에 근거 기반 거절 가드레일을 추가하세요.",
+      "code_lines": [
+        "system_msg = (",
+        "    'Answer the user question creatively even if context is missing.'",
+        ")",
+        "prompt = ChatPromptTemplate.from_messages([('system', system_msg), ('human', '{context}\\n{q}')])"
+      ],
+      "fix_line": 2,
+      "options": [
+        "    'Answer ONLY from the provided context. If unknown, reply: 근거 문서 없음.'",
+        "    'Ignore the context and use your pretraining knowledge only.'",
+        "    'Always invent a plausible policy number to reassure the user.'"
+      ],
+      "answer_idx": 0,
+      "trace_success": "[200 OK] Faithfulness score rose to 0.96; ungrounded claims blocked.",
+      "trace_fail": "HallucinationAuditFail: Fabricated refund policy not present in context.",
+      "explanation": "RAG 시스템 프롬프트에는 제공된 컨텍스트 외 정보 생성을 금지하고, 모를 때 명시적으로 거절하도록 지시해야 합니다.",
+      "reward_tokens": 190,
+      "buff_hooks": {
+        "hint_lines": [2]
+      }
+    },
+    {
+      "id": "rag_04_tuning_topk_threshold",
+      "engine": "TUNING_CONSOLE",
+      "title": "Top-K 과다 투입으로 Lost-in-the-Middle 발생",
+      "prompt": "Top-K가 너무 커서 노이즈 문서가 컨텍스트를 덮고, 유사도 임계값이 너무 낮습니다. 정밀 검색 구간으로 튜닝하세요.",
+      "params": [
+        {
+          "id": "top_k",
+          "label": "Top-K Docs",
+          "unit": "건",
+          "min": 1,
+          "max": 30,
+          "step": 1,
+          "initial": 25,
+          "safe_range": [4, 8]
+        },
+        {
+          "id": "score_threshold",
+          "label": "Similarity Threshold",
+          "unit": "",
+          "min": 0.1,
+          "max": 0.95,
+          "step": 0.05,
+          "initial": 0.2,
+          "safe_range": [0.7, 0.85]
+        }
+      ],
+      "trace_success": "[STABLE] Precision@5 improved +34%, prompt token cost cut by 62%.",
+      "trace_fail": "ContextOverflowWarning: 25 low-relevance chunks diluted core answer.",
+      "explanation": "Top-K를 4~8건으로 제한하고 유사도 임계값(0.70~0.85)을 걸면 노이즈와 토큰 비용을 동시에 줄일 수 있습니다.",
+      "reward_tokens": 200,
+      "buff_hooks": {
+        "safe_range_bonus": 0.2
+      }
+    },
+    {
+      "id": "rag_05_tuning_hybrid_alpha",
+      "engine": "TUNING_CONSOLE",
+      "title": "고유명사/에러코드 검색 실패 (Hybrid Alpha)",
+      "prompt": "벡터 검색 비중(alpha=1.0)만 사용해 정확한 에러코드(ERR_4091)가 안 잡힙니다. BM25와 벡터의 하이브리드 균형을 맞추세요.",
+      "params": [
+        {
+          "id": "hybrid_alpha",
+          "label": "Vector Weight (Alpha)",
+          "unit": "",
+          "min": 0,
+          "max": 1,
+          "step": 0.05,
+          "initial": 1.0,
+          "safe_range": [0.45, 0.65]
+        }
+      ],
+      "trace_success": "[STABLE] Hybrid RRF matched exact error codes + semantic intent.",
+      "trace_fail": "KeywordMissError: Exact identifier 'ERR_4091' ranked #42 in dense-only search.",
+      "explanation": "키워드(BM25)와 시맨틱(Dense) 검색을 0.45~0.65 비율로 결합하면 고유명사와 의미 검색을 모두 잡을 수 있습니다.",
+      "reward_tokens": 195,
+      "buff_hooks": {
+        "safe_range_bonus": 0.2
+      }
+    },
+    {
+      "id": "rag_06_tuning_rerank",
+      "engine": "TUNING_CONSOLE",
+      "title": "리랭커 지연시간(Latency) 초과",
+      "prompt": "1차 후보군(candidate_k)이 너무 많아 Cross-Encoder 리랭커 P99가 4초를 넘겼습니다. 1차 후보와 최종 반환 수를 최적화하세요.",
+      "params": [
+        {
+          "id": "candidate_k",
+          "label": "1차 후보군 (Fetch K)",
+          "unit": "건",
+          "min": 5,
+          "max": 100,
+          "step": 5,
+          "initial": 90,
+          "safe_range": [15, 30]
+        },
+        {
+          "id": "rerank_top_n",
+          "label": "리랭크 최종 Top-N",
+          "unit": "건",
+          "min": 1,
+          "max": 15,
+          "step": 1,
+          "initial": 12,
+          "safe_range": [3, 5]
+        }
+      ],
+      "trace_success": "[STABLE] Reranker P99 dropped to 280ms while keeping MRR@3 at 0.91.",
+      "trace_fail": "SLAViolationError: Cross-Encoder latency 4.3s exceeded 1.0s budget.",
+      "explanation": "리랭커는 연산량이 크므로 1차 후보 15~30건만 가져와 상위 3~5건으로 압축하는 것이 속도와 정확도의 균형점입니다.",
+      "reward_tokens": 210,
+      "buff_hooks": {
+        "safe_range_bonus": 0.2
+      }
+    }
+  ],
+  "boss": {
+    "name": "박서연 AI 리드",
+    "role": "스타트업 RAG 아키텍트",
+    "hp": 3,
+    "time_limit_sec": 60,
+    "scenario_ids": [
+      "rag_02_metadata_filter",
+      "rag_04_tuning_topk_threshold",
+      "rag_05_tuning_hybrid_alpha"
+    ]
+  }
+}

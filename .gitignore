@@ -1,0 +1,23 @@
+# Dependencies & Build outputs
+node_modules/
+dist/
+*.local
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Python & ML artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+outputs/
+*.gguf
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

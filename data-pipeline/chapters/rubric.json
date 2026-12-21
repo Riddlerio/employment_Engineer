@@ -1,0 +1,87 @@
+[
+  {
+    "id": "fintech_strict",
+    "name": "극한 안정성·핀테크형",
+    "shortName": "핀테크",
+    "weights": {
+      "reliability": 0.40,
+      "latency": 0.25,
+      "accuracy": 0.20,
+      "cost": 0.10,
+      "velocity": 0.05
+    },
+    "hard_fail_tags": ["pii_leak", "unhandled_exception"],
+    "focus": "PII 마스킹, 프롬프트 인젝션 방어, LangGraph 권한 통제",
+    "evidence_companies": "토스(Toss) · 카카오페이증권 채용 JD 기반",
+    "evidence_summary": "금융 도메인 RAG·LangGraph 워크플로우 + 프롬프트 인젝션 차단 및 실행 권한·감사 로깅 필수 요구",
+    "required_chapters": ["ch01_langchain", "ch03_langgraph"]
+  },
+  {
+    "id": "ai_startup_fast",
+    "name": "초고속 실행·AI 스타트업형",
+    "shortName": "AI 스타트업",
+    "weights": {
+      "reliability": 0.05,
+      "latency": 0.20,
+      "cost": 0.30,
+      "accuracy": 0.10,
+      "velocity": 0.35
+    },
+    "hard_fail_tags": ["cuda_oom", "cost_explosion"],
+    "focus": "QLoRA 파인튜닝, vLLM 서빙 최적화, SLM/LLM 라우팅",
+    "evidence_companies": "업스테이지(Upstage) · 뤼튼(Wrtn) 채용 JD 기반",
+    "evidence_summary": "오픈소스 LLM QLoRA 사후학습, vLLM 처리량/비용 최적화 및 빠른 End-to-End 오케스트레이션 요구",
+    "required_chapters": ["ch01_langchain", "ch04_finetuning"]
+  },
+  {
+    "id": "platform_scale",
+    "name": "대규모 트래픽·플랫폼형",
+    "shortName": "대규모 플랫폼",
+    "weights": {
+      "reliability": 0.30,
+      "latency": 0.35,
+      "cost": 0.20,
+      "accuracy": 0.10,
+      "velocity": 0.05
+    },
+    "hard_fail_tags": ["event_loop_block", "cache_stampede"],
+    "focus": "대규모 RAG P99 지연 단축, 게이트웨이 트래픽 스파이크 방어",
+    "evidence_companies": "네이버(NAVER) · 쿠팡(Coupang) 플랫폼 JD 기반",
+    "evidence_summary": "초대규모 트래픽 Scalable 아키텍처, 리랭커 P99 레이턴시 단축 및 AI 게이트웨이 라우팅 역량 중시",
+    "required_chapters": ["ch02_rag", "ch03_langgraph"]
+  },
+  {
+    "id": "commerce_metric",
+    "name": "지표 집착·커머스·데이터형",
+    "shortName": "커머스·데이터",
+    "weights": {
+      "reliability": 0.05,
+      "latency": 0.25,
+      "cost": 0.15,
+      "accuracy": 0.35,
+      "velocity": 0.20
+    },
+    "hard_fail_tags": ["rag_bias", "data_drift"],
+    "focus": "Hybrid RAG(BM25+Vector), Golden Set 평가(EvalGate), 환각 억제",
+    "evidence_companies": "쿠팡 · 토스증권 검색/DS 채용 JD 기반",
+    "evidence_summary": "Chunking·Hybrid RRF·Reranker 정량 개선과 Golden Set 기반 LLM 평가(EvalGate) 체계 구축 요구",
+    "required_chapters": ["ch02_rag", "ch04_finetuning"]
+  },
+  {
+    "id": "enterprise_ax",
+    "name": "보안·거버넌스·엔터프라이즈 AX형",
+    "shortName": "엔터프라이즈 AX",
+    "weights": {
+      "reliability": 0.35,
+      "latency": 0.10,
+      "cost": 0.15,
+      "accuracy": 0.35,
+      "velocity": 0.05
+    },
+    "hard_fail_tags": ["acl_bypass", "infinite_loop", "hallucination"],
+    "focus": "멀티테넌트 ACL 격리, LangGraph 업무 자동화, 출력 가드레일",
+    "evidence_companies": "삼성SDS · LG CNS 엔터프라이즈 AX JD 기반",
+    "evidence_summary": "사내 지식베이스 VectorDB 권한 분리(ACL), 멀티스텝 업무 자동화 에이전트 및 환각 방지 가드레일 중시",
+    "required_chapters": ["ch02_rag", "ch03_langgraph"]
+  }
+]

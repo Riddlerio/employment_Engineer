@@ -1,0 +1,34 @@
+{
+  "version": "1.0.de6088fa91",
+  "updatedAt": "2026-12-17T00:10:14.396Z",
+  "chapters": [
+    {
+      "id": "ch01_langchain",
+      "file": "ch01_langchain.json",
+      "order": 1,
+      "tier": 1,
+      "hash": "7a9f5232bde7"
+    },
+    {
+      "id": "ch02_rag",
+      "file": "ch02_rag.json",
+      "order": 2,
+      "tier": 2,
+      "hash": "4260e591844e"
+    },
+    {
+      "id": "ch03_langgraph",
+      "file": "ch03_langgraph.json",
+      "order": 3,
+      "tier": 3,
+      "hash": "e33a62632753"
+    },
+    {
+      "id": "ch04_finetuning",
+      "file": "ch04_finetuning.json",
+      "order": 4,
+      "tier": 4,
+      "hash": "bfc6a1419be2"
+    }
+  ]
+}
