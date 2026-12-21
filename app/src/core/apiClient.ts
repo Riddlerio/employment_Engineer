@@ -18,15 +18,6 @@ export function getSupabaseClient(): SupabaseClient | null {
   return cachedSupabase;
 }
 
-export interface ReviewResponseData {
-  scenario_id: string;
-  cause: string;
-  principle: string;
-  practical_tip: string;
-  cached: boolean;
-  provider: string;
-}
-
 export interface LeaderboardRow {
   user_key: string;
   nickname: string;
@@ -82,28 +73,6 @@ export async function requestSocraticCoach(payload: {
     throw new Error(`코치 요청 실패 (HTTP ${res.status})`);
   }
   return (await res.json()) as CoachResponseData;
-}
-
-export async function requestSeniorReview(payload: {
-  scenario_id: string;
-  title: string;
-  user_wrong_input: string;
-  trace_fail: string;
-  explanation: string;
-}): Promise<ReviewResponseData> {
-  const res = await fetch(`${API_BASE_URL}/api/review`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-
-  if (res.status === 429) {
-    throw new Error('오늘의 AI 시니어 리뷰 무료 한도(10회/일)를 모두 사용했습니다.');
-  }
-  if (!res.ok) {
-    throw new Error(`리뷰 요청 실패 (HTTP ${res.status})`);
-  }
-  return (await res.json()) as ReviewResponseData;
 }
 
 export async function verifyGithubRepo(payload: {

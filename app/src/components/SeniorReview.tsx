@@ -173,7 +173,7 @@ export function SeniorReview({ target, onClose }: SeniorReviewProps) {
             {/* O/X Mini-Check to recover 50% lost reward */}
             <div className="rounded-xl bg-[#0E1833] border border-[#00E676]/40 p-3 space-y-2">
               <div className="text-[10px] font-mono text-[#00E676] font-bold">
-                ⚡ MINI O/X 체크 (정답 시 수익 50% 복구 +₩60)
+                ⚡ MINI O/X 체크 (정답 시 수익 복구 +₩{oxBonus})
               </div>
               <p className="text-slate-100 leading-relaxed">{coach.mini_check_ox.question}</p>
 
@@ -203,7 +203,7 @@ export function SeniorReview({ target, onClose }: SeniorReviewProps) {
                   }`}
                 >
                   {oxResult === 'CORRECT'
-                    ? '✅ 정답! 잃은 수익의 50%(+₩60)를 복구했습니다.'
+                    ? `✅ 정답! 잃은 수익을 복구했습니다 (+₩${oxBonus}).`
                     : '❌ 오답! 아래 핵심 해설을 확인하세요.'}
                   <div className="text-slate-200 font-sans mt-1">
                     {coach.mini_check_ox.explanation}
