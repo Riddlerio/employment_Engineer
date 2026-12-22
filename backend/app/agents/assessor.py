@@ -33,15 +33,16 @@ def _load_rubric() -> list[dict]:
 
 def run_competency_assessor(vector: DecisionVectorIn) -> AssessResponse:
     rubric = _load_rubric()
-    max_axis = max(
-        1.0, vector.reliability, vector.latency, vector.cost, vector.accuracy, vector.velocity
-    )
+    total = vector.reliability + vector.latency + vector.cost + vector.accuracy + vector.velocity
+    avg = max(1.0, total / 5.0)
+    scale = max(10.0, avg)
+    norm_axis = lambda v: min(99.0, max(10.0, 50.0 + ((v - avg) / scale) * 45.0))
     norm = {
-        "reliability": (vector.reliability / max_axis) * 100.0,
-        "latency": (vector.latency / max_axis) * 100.0,
-        "cost": (vector.cost / max_axis) * 100.0,
-        "accuracy": (vector.accuracy / max_axis) * 100.0,
-        "velocity": (vector.velocity / max_axis) * 100.0,
+        "reliability": norm_axis(vector.reliability),
+        "latency": norm_axis(vector.latency),
+        "cost": norm_axis(vector.cost),
+        "accuracy": norm_axis(vector.accuracy),
+        "velocity": norm_axis(vector.velocity),
     }
 
     scored: list[ArchetypeScore] = []

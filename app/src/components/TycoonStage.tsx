@@ -24,7 +24,12 @@ import {
   getStageRecommendation,
   scoreArchetypes,
 } from '../core/rubric';
-import { requestCareerActionPlan, verifyGithubRepo } from '../core/apiClient';
+import {
+  AgenticDiagnosisData,
+  requestAgenticDiagnosis,
+  requestCareerActionPlan,
+  verifyGithubRepo,
+} from '../core/apiClient';
 
 type DrawerTabId = 'gear' | 'colleague' | 'housing' | 'boss' | 'rank';
 
@@ -90,6 +95,8 @@ export function TycoonStage({ leaderboardSlot }: TycoonStageProps) {
   const [lastGhSha, setLastGhSha] = useState('');
   const [ghStatus, setGhStatus] = useState<string | null>(null);
   const [ghBusy, setGhBusy] = useState(false);
+  const [ragReport, setRagReport] = useState<AgenticDiagnosisData | null>(null);
+  const [ragBusy, setRagBusy] = useState(false);
   const [rankSubTab, setRankSubTab] = useState<'board' | 'mistakes'>('board');
   const [selectedChapterId, setSelectedChapterId] = useState<string>(
     () => save.preferredChapterId || chapters[0]?.id || 'ch01_langchain'
@@ -879,6 +886,70 @@ export function TycoonStage({ leaderboardSlot }: TycoonStageProps) {
                         </div>
                       ))}
                     </div>
+
+                    {/* Agentic RAG Live Market Fact-Check Trigger */}
+                    <button
+                      type="button"
+                      disabled={ragBusy}
+                      onClick={async () => {
+                        haptics.tap();
+                        sound.tap();
+                        setRagBusy(true);
+                        try {
+                          const data = await requestAgenticDiagnosis({
+                            role_track_id: save.roleTrackId,
+                            target_archetype_id: save.targetArchetypeId,
+                            weak_concept_tags: save.weakConceptTags,
+                            decision_vector: save.decisionVector,
+                            top_archetype_name: top.archetype.name,
+                            top_archetype_score: top.score,
+                          });
+                          setRagReport(data);
+                        } finally {
+                          setRagBusy(false);
+                        }
+                      }}
+                      className="w-full py-2 rounded-lg bg-[#00F0FF]/15 border border-[#00F0FF]/50 text-[#00F0FF] font-mono font-bold text-[11px] active:scale-95 transition disabled:opacity-50"
+                    >
+                      {ragBusy
+                        ? '🔎 Agentic RAG (bge-m3) 최신 시장 근거 검색 중...'
+                        : '🔎 이번 달 채용 시장 기준 Agentic RAG 팩트 진단'}
+                    </button>
+
+                    {ragReport && (
+                      <div className="rounded-lg bg-[#070B16] border border-[#00F0FF]/35 p-2.5 space-y-1.5 text-[10px]">
+                        <div className="flex items-center justify-between font-mono">
+                          <span className="text-amber-300 font-bold">{ragReport.market_grade}</span>
+                          <span className="text-slate-400">hops: {ragReport.hops_used}</span>
+                        </div>
+                        <p className="text-slate-200 leading-relaxed">{ragReport.blunt_feedback}</p>
+                        <div className="space-y-1 pt-1 border-t border-slate-800">
+                          <div className="font-mono text-[#00E676]">📌 인용된 최신 근거:</div>
+                          {ragReport.citations.map((c) => (
+                            <div key={c.doc_id} className="truncate text-slate-300">
+                              •{' '}
+                              {c.source_url ? (
+                                <a
+                                  href={c.source_url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="underline text-[#00F0FF]"
+                                >
+                                  {c.title}
+                                </a>
+                              ) : (
+                                c.title
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                        <div className="font-mono text-[9px] text-slate-500 pt-1 border-t border-slate-800 space-y-0.5">
+                          {ragReport.agent_trace.map((line, idx) => (
+                            <div key={idx} className="truncate">{line}</div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })()}

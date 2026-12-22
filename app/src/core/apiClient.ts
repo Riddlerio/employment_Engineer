@@ -75,6 +75,90 @@ export async function requestSocraticCoach(payload: {
   return (await res.json()) as CoachResponseData;
 }
 
+export interface AgenticDiagnosisData {
+  trend_month: string;
+  top_archetype: string;
+  archetype_score: number;
+  market_grade: string;
+  blunt_feedback: string;
+  citations: Array<{
+    doc_id: string;
+    title: string;
+    source_url: string | null;
+    rrf_score: number;
+  }>;
+  github_missions: string[];
+  agent_trace: string[];
+  hops_used: number;
+}
+
+export async function requestAgenticDiagnosis(payload: {
+  role_track_id: string;
+  target_archetype_id: string;
+  weak_concept_tags: Record<string, number>;
+  decision_vector: {
+    reliability: number;
+    latency: number;
+    cost: number;
+    accuracy: number;
+    velocity: number;
+  };
+  top_archetype_name: string;
+  top_archetype_score: number;
+}): Promise<AgenticDiagnosisData> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/agentic-rag/diagnose`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        role_track_id: payload.role_track_id,
+        target_archetype_id: payload.target_archetype_id,
+        weak_concept_tags: payload.weak_concept_tags,
+        decision_vector: payload.decision_vector,
+      }),
+    });
+    if (res.ok) return (await res.json()) as AgenticDiagnosisData;
+  } catch {
+    // Frontend-only fallback when FastAPI(8000) is offline
+  }
+
+  const weakTop =
+    Object.entries(payload.weak_concept_tags).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'production_ops';
+  const grade =
+    payload.top_archetype_score >= 75
+      ? 'S (즉시 실무 투입권)'
+      : payload.top_archetype_score >= 58
+        ? 'A (핵심 1~2개 보완 시 합격권)'
+        : 'B (기초 실무 증거 보강 필요)';
+
+  return {
+    trend_month: '2026-12',
+    top_archetype: payload.top_archetype_name,
+    archetype_score: payload.top_archetype_score,
+    market_grade: grade,
+    blunt_feedback: `[2026-12 시장 기준] 현재 '${payload.top_archetype_name}'(${payload.top_archetype_score}%) 성향이지만, 취약 태그 #${weakTop}의 실무 증거가 부족합니다. 백엔드(8000) 연결 시 Supabase bge-m3 최신 블로그/JD 원문 URL까지 자동 인용됩니다.`,
+    citations: [
+      {
+        doc_id: 'monthly_trend_2026-12',
+        title: '[2026-12] AI/LLM 채용 시장 트렌드: Agent 32% · Fine-tuning 20% · MLOps 20%',
+        source_url: 'https://github.com/Riddlerio/employment_Engineer/blob/main/data-pipeline/monthly_trend_latest.md',
+        rrf_score: 0.0164,
+      },
+    ],
+    github_missions: [
+      `#${weakTop} 장애 재현 테스트 + 가드레일 코드 커밋`,
+      'README에 Latency·정확도 정량 벤치마크 표 추가',
+      '[🔄 내 GitHub 재검증]으로 커밋 인증 배지 획득',
+    ],
+    agent_trace: [
+      `[PLAN] role=${payload.role_track_id}, target=${payload.target_archetype_id}, weak=#${weakTop}`,
+      '[RETRIEVE #1] Frontend offline fallback (connect FastAPI:8000 for live Supabase bge-m3)',
+      `[SYNTHESIZE] grade=${grade}`,
+    ],
+    hops_used: 1,
+  };
+}
+
 export async function verifyGithubRepo(payload: {
   repo: string;
   previous_commit_sha: string;

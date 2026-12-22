@@ -6,6 +6,11 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
+from .agents.agentic_rag import (
+    AgenticDiagnosisRequest,
+    AgenticDiagnosisResponse,
+    run_agentic_rag_diagnosis,
+)
 from .agents.architect import ArchitectRequest, ArchitectResponse, run_career_architect
 from .agents.assessor import AssessResponse, DecisionVectorIn, run_competency_assessor
 from .agents.coach import CoachRequest, CoachResponse, run_socratic_coach
@@ -104,6 +109,15 @@ async def post_architect_plan(request: Request, body: ArchitectRequest) -> Archi
 @app.post("/api/agents/career-snapshot")
 async def post_career_snapshot(body: dict) -> dict:
     return run_career_pipeline(body)
+
+
+@app.post("/api/agentic-rag/diagnose", response_model=AgenticDiagnosisResponse)
+@limiter.limit("15/day")
+async def post_agentic_rag_diagnose(
+    request: Request, body: AgenticDiagnosisRequest
+) -> AgenticDiagnosisResponse:
+    _ = request
+    return run_agentic_rag_diagnosis(body)
 
 
 @app.post("/api/github/snapshot", response_model=GitHubSnapshotResponse)
