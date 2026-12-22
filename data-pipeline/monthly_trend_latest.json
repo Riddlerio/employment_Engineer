@@ -1,0 +1,72 @@
+{
+  "trend_month": "2026-12",
+  "fetched_at": "2026-12-22T01:36:27.200215+00:00",
+  "total_documents": 40,
+  "sources": {
+    "toss_tech": 6,
+    "kakao_tech": 6,
+    "woowahan_tech": 6,
+    "huggingface_blog": 6,
+    "anthropic": 8,
+    "datadog": 8
+  },
+  "ranked_topics": [
+    {
+      "topic": "AI Agent & Orchestration",
+      "mentions": 8,
+      "share_pct": 32.0,
+      "sample_urls": [
+        "https://huggingface.co/blog/nvidia/from-prompt-to-action-agentic-control-of-microduck",
+        "https://huggingface.co/blog/qwen4-harness-adapters",
+        "https://careers.datadoghq.com/detail/7194969/?gh_jid=7194969"
+      ]
+    },
+    {
+      "topic": "Fine-tuning & Post-training (QLoRA/RL)",
+      "mentions": 5,
+      "share_pct": 20.0,
+      "sample_urls": [
+        "https://huggingface.co/blog/qwen4-harness-adapters",
+        "https://huggingface.co/blog/mapping-evaluation-ecosystem",
+        "https://careers.datadoghq.com/detail/7194969/?gh_jid=7194969"
+      ]
+    },
+    {
+      "topic": "Production Platform & MLOps",
+      "mentions": 5,
+      "share_pct": 20.0,
+      "sample_urls": [
+        "https://careers.datadoghq.com/detail/7194969/?gh_jid=7194969",
+        "https://careers.datadoghq.com/detail/6652564/?gh_jid=6652564",
+        "https://careers.datadoghq.com/detail/6572669/?gh_jid=6572669"
+      ]
+    },
+    {
+      "topic": "Security, Safety & Guardrails",
+      "mentions": 4,
+      "share_pct": 16.0,
+      "sample_urls": [
+        "https://careers.datadoghq.com/detail/7194969/?gh_jid=7194969",
+        "https://careers.datadoghq.com/detail/6652564/?gh_jid=6652564",
+        "https://careers.datadoghq.com/detail/6572669/?gh_jid=6572669"
+      ]
+    },
+    {
+      "topic": "Inference & Serving (vLLM/Latency)",
+      "mentions": 2,
+      "share_pct": 8.0,
+      "sample_urls": [
+        "https://huggingface.co/blog/allenai/molmo3-vllm",
+        "https://job-boards.greenhouse.io/anthropic/jobs/5382750008"
+      ]
+    },
+    {
+      "topic": "RAG & Search / VectorDB",
+      "mentions": 1,
+      "share_pct": 4.0,
+      "sample_urls": [
+        "https://careers.datadoghq.com/detail/8212114/?gh_jid=8212114"
+      ]
+    }
+  ]
+}

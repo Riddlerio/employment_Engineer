@@ -23,6 +23,9 @@ jobs:
       - name: Fetch official RSS & public Greenhouse JDs
         run: python data-pipeline/fetch_sources.py
 
+      - name: Analyze current month hiring & tech trends
+        run: python data-pipeline/monthly_trend_analyzer.py
+
       - name: Run Python AST & chapter integrity gate
         run: python data-pipeline/build_chapters.py
 
