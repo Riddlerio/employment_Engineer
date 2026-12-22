@@ -23,6 +23,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--lr", type=float, default=1.5e-4)
     parser.add_argument("--rank", type=int, default=16)
+    parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--max-seq-len", type=int, default=2048)
     parser.add_argument("--export-gguf", action="store_true", help="Export q4_k_m GGUF for Ollama")
     return parser.parse_args()
@@ -76,8 +77,8 @@ def main() -> None:
         args=SFTConfig(
             output_dir=args.output_dir,
             num_train_epochs=args.epochs,
-            per_device_train_batch_size=4,   # L4 24GB comfortably handles batch 4 x grad_accum 2
-            gradient_accumulation_steps=2,
+            per_device_train_batch_size=args.batch_size,   # 2x4=8 effective batch: safe on both T4(16GB) & L4(24GB)
+            gradient_accumulation_steps=max(1, 8 // args.batch_size),
             learning_rate=args.lr,
             warmup_ratio=0.06,
             lr_scheduler_type="cosine",
