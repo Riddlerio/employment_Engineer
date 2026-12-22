@@ -15,8 +15,8 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="HOTFIX TYCOON Socratic Coach QLoRA Trainer (Colab L4)")
     parser.add_argument(
         "--model",
-        default="unsloth/Qwen3-8B-unsloth-bnb-4bit",
-        help="Base 4-bit model ID (e.g. unsloth/Qwen3-8B-unsloth-bnb-4bit or unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit)",
+        default="unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit",
+        help="Base 4-bit model ID (default: Qwen2.5-Coder-7B-Instruct; swappable with Qwen3-8B etc.)",
     )
     parser.add_argument("--dataset", default="sft_coach_dataset.jsonl")
     parser.add_argument("--output-dir", default="outputs/hotfix_coach_qlora")

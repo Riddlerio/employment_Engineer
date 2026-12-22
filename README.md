@@ -65,10 +65,25 @@ flowchart LR
 
 | 엔지니어링 역량 | 구현 내용 | 검증 및 정량 지표 |
 | :--- | :--- | :--- |
-| **1. Hybrid RAG (`pgvector` + BM25 RRF)** | Supabase `pgvector` + `tsvector` RRF RPC (`supabase_rag_schema.sql`) 및 로컬 Ollama(`nomic-embed-text` / `bge-m3`) 3종 비교 벤치마크 | 24문서 × 20질의(키워드 12 + 의미 패러프레이즈 8) 실측: **`BM25` 95% / `DENSE` 90% / `HYBRID` 100.0% (Hit@5)** |
-| **2. QLoRA 파인튜닝 (`Qwen3-8B` Colab L4)** | 정답 스포일러 없이 엄격 JSON을 출력하는 소크라테스 코치 SFT 데이터셋(`build_sft_dataset.py`) + Colab L4 `bf16` Unsloth 학습 & GGUF 변환 | `benchmark_base_vs_sft.py`: JSON 스키마 준수율(%), 스포일러 위반율(%), 평균 지연시간(ms) 자동 비교표 출력 |
-| **3. LangGraph 4-에이전트 & 3중 검증** | `Director` · `Socratic Coach` · `Competency Assessor` · `Career Architect` 오케스트레이션 + `Zod` + Python `ast.parse()` + 교차 참조 CI | 4개 챕터 19시나리오 & `CODE_SNIPER` 8/8 `ast.parse()` 통과, `manifest.json` 자동 OTA 배포 |
-| **4. 프로덕션 가드 & ₩0 서빙 설계** | `LocalOllamaProvider` / `MockLLMProvider` 어댑터, `slowapi` IP당 일일 제한, Supabase RLS + Sanity Check Upsert, 프론트엔드 단독 백본 폴백 | 백엔드/DB 미연동 상태에서도 100% 무중단 체험 가능, 드리프트 없는 `rAF` 타이머 & `isSubmitting` 뮤텍스 락 |
+| **1. Hybrid RAG (`pgvector` + BM25 RRF)** | Supabase `pgvector(1024)` + `tsvector` RRF RPC (`filter_month` 지원) 및 로컬 `ollama:bge-m3` 65건 적재·3종 비교 벤치마크 | 20질의(키워드 12 + 한글 패러프레이즈 8) **`ollama:bge-m3` 실측:** `BM25` 95.0% → **`HYBRID` 100.0% (MRR 0.9625, 27.75ms)** |
+| **2. QLoRA 파인튜닝 (`Qwen2.5-Coder-7B`)** | 정답 스포일러 없이 엄격 JSON을 출력하는 소크라테스 코치 SFT 데이터셋(`build_sft_dataset.py`) + Unsloth 4-bit 학습 & GGUF 변환 | `benchmark_base_vs_sft.py`: JSON 스키마 준수율(%), 스포일러 위반율(%), 평균 지연시간(ms) 자동 비교표 출력 |
+| **3. LangGraph 4-에이전트 & 월간 트렌드 배치** | `Director` · `Coach` · `Assessor` · `Architect` + 공식 RSS/Greenhouse 월간 트렌드 분석(`2026-12` 40건) + `Zod`/`ast.parse()` 3중 검증 | 4챕터 19시나리오 & `CODE_SNIPER` 8/8 `ast.parse()` 통과, `manifest.json` 자동 OTA 배포 |
+| **4. 프로덕션 가드 & ₩0 서빙 설계** | `LocalOllamaProvider` / `MockLLMProvider` 듀얼 어댑터, `slowapi` IP당 제한, Supabase RLS + Sanity Check Upsert, 프론트 단독 폴백 | Supabase Security Advisor **0 warnings**, 백엔드 미실행 상태에서도 100% 무중단 체험 가능 |
+
+---
+
+## 💡 핵심 기술 의사결정 근거 (Why This Choice?)
+
+> 전체 상세 근거(대안 비교·트레이드오프·실측 데이터)는 **[docs/ARCHITECTURE_DECISIONS.md](docs/ARCHITECTURE_DECISIONS.md)** 에 정리되어 있습니다.
+
+1. **왜 30B+ 대형 모델이 아닌 `Qwen2.5-Coder-7B-Instruct`인가?**
+   - 이 프로젝트에서 LLM이 필요한 작업은 **오답 직후 Traceback 분석 + 300토큰 노스포일러 JSON 코칭**으로 명확히 한정되어 있습니다. 거대 범용 모델 대신 **코드·버그 파악에 특화되고 GGUF 변환 후 로컬 8GB GPU(`RTX 5060`)에서도 1~2초 내 응답하는 경량 7B 코드 모델**을 채택해 지연시간·비용·JSON 안정성을 모두 확보했습니다.
+2. **왜 `nomic-embed-text` 대신 `bge-m3` (1024차원) + Hybrid RAG인가?**
+   - 데이터가 **한국어 기술 블로그(토스·카카오·우아한형제들) + 영문 JD + 에러코드** 혼합 구조이므로, 한국어·영어 다국어 최상위권인 `bge-m3`와 BM25(RRF)를 결합했습니다. 실제 `ollama:bge-m3` 20-쿼리 실측에서 BM25 단독(`95.0%`) 대비 **Hybrid `100.0%` (`27.75ms`)**로 패러프레이즈 누락을 완전히 해소했습니다.
+3. **왜 과거 정적 문제집이 아닌 '해당 월 채용 시장 트렌드' 기반인가?**
+   - 무단 크롤링 대신 공식 RSS·Greenhouse 공개 API로 매월 데이터를 수집하고 `monthly_trend_analyzer.py`로 실제 수요 비중(`2026-12` 실측: `Agent 32%` · `Fine-tuning 20%` · `MLOps 20%` · `Security 16%`)을 산출해 RAG(`trend_month`)와 챕터 출제 근거로 연결했습니다.
+4. **왜 프론트에서 바로 DB에 쓰지 않고 FastAPI `service_role`을 거치는가?**
+   - Supabase RLS로 클라이언트에는 `SELECT`만 허용하고, 점수 등록은 FastAPI Sanity Check(플레이 타임·해결 수·보스 타임 범위 검증)를 통과한 요청만 `service_role`로 Upsert해 치트를 원천 차단했습니다.
 
 ---
 
@@ -159,16 +174,16 @@ python -m venv .venv
 pip install -e .
 uvicorn app.main:app --reload --port 8000
 
-# Hybrid RAG 3종 정량 비교 (Ollama 임베딩 연동 시)
-ollama pull nomic-embed-text
-OLLAMA_EMBED_MODEL=nomic-embed-text python -m app.rag.eval_rag
+# Hybrid RAG 3종 정량 비교 (Ollama bge-m3 1024차원 실측)
+ollama pull bge-m3
+OLLAMA_EMBED_MODEL=bge-m3 python -m app.rag.eval_rag
 ```
 
-### 3. Colab L4 QLoRA 파인튜닝 & Base vs SFT 벤치마크
+### 3. Colab L4 / Kaggle T4 QLoRA 파인튜닝 & Base vs SFT 벤치마크
 ```bash
 python backend/training/build_sft_dataset.py
 python backend/training/train_qlora_colab_l4.py --dataset backend/training/sft_coach_dataset.jsonl --export-gguf
-python backend/training/benchmark_base_vs_sft.py --base qwen3:8b --sft hotfix-coach
+python backend/training/benchmark_base_vs_sft.py --base qwen2.5-coder:7b --sft hotfix-coach
 ```
 
 ### 4. 배포 (Web · Backend · Android APK)

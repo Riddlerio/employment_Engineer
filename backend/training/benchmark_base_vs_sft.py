@@ -118,7 +118,7 @@ def evaluate_model(base_url: str, model: str, dry_run: bool = False) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
-    parser.add_argument("--base", default="qwen3:8b")
+    parser.add_argument("--base", default="qwen2.5-coder:7b")
     parser.add_argument("--sft", default="hotfix-coach")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
