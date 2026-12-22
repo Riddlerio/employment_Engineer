@@ -25,6 +25,7 @@ from .github_analyzer import (
     verify_github_progress,
 )
 from .leaderboard import upsert_leaderboard_entry
+from .repo_scanner import RepoQuestionRequest, RepoQuestionResponse, scan_public_github_repo
 from .reviewer import get_senior_review
 from .schemas import (
     HealthResponse,
@@ -140,5 +141,17 @@ async def post_github_verify(
     _ = request
     try:
         return verify_github_progress(body)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/repo/first-question", response_model=RepoQuestionResponse)
+@limiter.limit("20/hour")
+async def post_repo_first_question(
+    request: Request, body: RepoQuestionRequest
+) -> RepoQuestionResponse:
+    _ = request
+    try:
+        return scan_public_github_repo(body.repo)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

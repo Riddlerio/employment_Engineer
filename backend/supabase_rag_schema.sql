@@ -20,8 +20,8 @@ create index if not exists idx_rag_documents_embedding on public.rag_documents u
 alter table public.rag_documents enable row level security;
 
 drop policy if exists "Allow public read rag_documents" on public.rag_documents;
-create policy "Allow public read rag_documents"
-  on public.rag_documents for select to anon, authenticated using (true);
+revoke select on public.rag_documents from anon, authenticated;
+-- No anon/authenticated policies: rag_documents is readable/writable strictly via FastAPI service_role.
 
 create or replace function public.match_rag_hybrid(
   query_text text,

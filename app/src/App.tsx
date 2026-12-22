@@ -7,6 +7,7 @@ import { TraceTerminal } from './components/TraceTerminal';
 import { Leaderboard } from './components/Leaderboard';
 import { SeniorReview, SeniorReviewTarget } from './components/SeniorReview';
 import { OnboardingScreen } from './components/OnboardingScreen';
+import { RepoFirstDrill } from './components/RepoFirstDrill';
 import { useGameStore } from './core/gameStore';
 import { pingBackendHealth } from './core/apiClient';
 
@@ -16,6 +17,7 @@ function AppShell() {
   const phase = useGameStore((s) => s.phase);
   const onboarded = useGameStore((s) => s.save.onboarded);
   const [reviewTarget, setReviewTarget] = useState<SeniorReviewTarget | null>(null);
+  const [showFirstDrill, setShowFirstDrill] = useState(true);
 
   useEffect(() => {
     hydrate();
@@ -27,7 +29,9 @@ function AppShell() {
   return (
     <div className="h-[100dvh] bg-[#060913] text-slate-100 flex justify-center overflow-hidden">
       <main className="w-full max-w-[430px] h-[100dvh] bg-[#0B1020] border-x border-slate-800/70 flex flex-col shadow-2xl overflow-hidden">
-        {!onboarded ? (
+        {showFirstDrill ? (
+          <RepoFirstDrill onEnterTycoon={() => setShowFirstDrill(false)} />
+        ) : !onboarded ? (
           <OnboardingScreen />
         ) : (
           <>

@@ -172,7 +172,13 @@ def run_agentic_rag_diagnosis(req: AgenticDiagnosisRequest) -> AgenticDiagnosisR
         )
 
     score = assessment.top_archetype.score
-    grade = "S (즉시 실무 투입권)" if score >= 75 else "A (핵심 1~2개 보완 시 합격권)" if score >= 58 else "B (기초 실무 증거 보강 필요)"
+    grade = (
+        "상위 일치 (핵심 성향 부합)"
+        if score >= 75
+        else "보통 일치 (취약 영역 1~2개 보강 권장)"
+        if score >= 58
+        else "탐색 단계 (실무 근거 보강 필요)"
+    )
     blunt_feedback = (
         f"[{req.trend_month} 시장 기준] 현재 성향은 '{assessment.top_archetype.name}'({score}%)에 가깝지만, "
         f"취약 태그 `#{weak_top}`의 실무 방어 근거가 부족합니다. 아래 공식 출처의 요구 수준에 맞춰 GitHub에 정량 증거를 추가하세요."

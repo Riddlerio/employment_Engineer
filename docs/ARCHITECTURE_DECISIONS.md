@@ -46,12 +46,12 @@
 
 ---
 
-## ADR-04. `LLMProvider` 듀얼 어댑터 & 게임 템포 0ms 분리
+## ADR-04. `LLMProvider` 듀얼 어댑터 & 클라이언트 로컬 플레이 분리
 
 - **왜 필요한가?**
-  - 1인 개발 포트폴리오에서 GPU 서버를 24시간 띄워두는 것은 비용상 비현실적이며, 미니게임 도중 LLM 응답을 기다리면 15~25초 하이퍼 템포가 완전히 망가집니다.
+  - 1인 개발 포트폴리오에서 GPU 서버를 24시간 띄워두는 것은 비용상 비현실적이며, 미니게임 도중 LLM 응답을 기다리면 UX 템포가 끊깁니다.
 - **최종 선택:**
-  - **플레이 중 LLM 호출 0회:** 4대 미니게임과 FSM은 100% 클라이언트 로컬(`rAF` 드리프트 없는 타이머 + `isSubmitting` 뮤텍스 락)로 0ms 구동합니다.
+  - **플레이 중 LLM 호출 배제:** 4대 미니게임과 FSM은 100% 클라이언트 로컬(`rAF` 드리프트 없는 타이머 + `isSubmitting` 뮤텍스 락)로 구동합니다.
   - **듀얼 어댑터 (`providers.py`):** 로컬 개발·정량 벤치마크는 `LocalOllamaProvider`(₩0), 백엔드 미실행 데모 환경은 프론트엔드 단독 폴백, 라이브 배포는 클라우드 경량 API로 환경변수(`LLM_PROVIDER`) 1줄 전환이 가능하게 설계했습니다.
 
 ---
@@ -61,8 +61,8 @@
 - **왜 필요한가?**
   - 브라우저에서 Supabase `anon` 키로 직접 리더보드 `INSERT/UPDATE`를 열어두면 개발자 도구에서 1초 만에 점수를 조작할 수 있습니다.
 - **최종 선택:**
-  - `public.leaderboard`와 `public.rag_documents`에 RLS를 활성화하고, 클라이언트(`publishable`/`anon`)에는 **`SELECT` 권한만 허용**했습니다.
-  - 쓰기는 오직 FastAPI `/api/leaderboard/submit`에서 **Sanity Check**(`solved_count >= MIN_SOLVED`, `play_time_sec >= solved_count * 3`, `4000 <= boss_clear_ms <= 65000`)와 `slowapi` 레이트 리밋을 통과한 요청만 `SUPABASE_SERVICE_ROLE_KEY`로 Upsert합니다. (Supabase Security Advisor 경고 **0건** 검증 완료)
+  - `public.leaderboard`는 RLS로 클라이언트(`publishable`/`anon`)에 **`SELECT` 권한만 허용**하고, 쓰기는 FastAPI `/api/leaderboard/submit`에서 Sanity Check 통과 후 `SUPABASE_SERVICE_ROLE_KEY`로만 Upsert합니다.
+  - `public.rag_documents`는 공개 `SELECT` 정책을 제거해 **백엔드 `service_role` 전용**으로 제한했습니다. (Supabase Security Advisor 경고 0건 검증 완료)
 
 ---
 

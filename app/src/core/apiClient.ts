@@ -126,10 +126,10 @@ export async function requestAgenticDiagnosis(payload: {
     Object.entries(payload.weak_concept_tags).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'production_ops';
   const grade =
     payload.top_archetype_score >= 75
-      ? 'S (즉시 실무 투입권)'
+      ? '상위 일치 (핵심 성향 부합)'
       : payload.top_archetype_score >= 58
-        ? 'A (핵심 1~2개 보완 시 합격권)'
-        : 'B (기초 실무 증거 보강 필요)';
+        ? '보통 일치 (취약 영역 1~2개 보강 권장)'
+        : '탐색 단계 (실무 근거 보강 필요)';
 
   return {
     trend_month: '2026-12',
