@@ -13,10 +13,11 @@
 - **검토한 대안 vs 최종 선택 근거:**
   - *30B~70B 대형 모델 / `Qwen4-35B-A3B` MoE:* 추론 품질은 높지만, 본 프로젝트처럼 **단일 오답 Traceback 분석 + 300토큰 JSON** 작업에는 과스펙이며, 로컬 GPU(`RTX 5060 8GB`) 및 무료/저비용 환경에서 실시간 서빙이 불가능합니다.
   - *`Kanana-1.5-8B` / `EXAONE-3.5-7.8B`:* 한국어 문체는 매우 자연스럽지만, Unsloth 공식 사전 양자화 및 `save_pretrained_gguf` 변환 파이프라인에서 토크나이저/RAM 리스크가 더 큽니다.
-  - **최종 선택 (`unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit`):**
-    1. **작업 특화성:** Python Traceback·코드 버그 원인 파악에 최적화된 7B 코드 전용 Instruct 모델입니다(`Qwen3` 계열에는 7~8B Coder 전용 모델이 부재).
-    2. **경량성 & 즉시 응답:** GGUF(`Q4_K_M`) 양자화 시 ~4.7GB로 **로컬 8GB VRAM GPU(Ollama)에서도 1~2초대 추론**이 가능합니다.
-    3. **JSON 안정성 & 변환 신뢰성:** `<think>` 태그 간섭 없이 엄격한 JSON 출력에 유리하며, Unsloth 공식 4-bit + GGUF 변환이 검증되어 학습→서빙 파이프라인 리스크가 가장 낮습니다.
+  - **최종 선택 (`unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit` + `bigcode/commitpackft` MIT 500쌍):**
+    1. **저작권 클린 외부 데이터셋:** 자체 템플릿 65쌍의 과적합·저작권 우려를 없애기 위해, HuggingFace 공식 MIT 라이선스 실제 Python 버그 수정 커밋 데이터셋(`bigcode/commitpackft`, python) 500건을 스트리밍 정제해 노스포일러 JSON SFT 학습에 사용했습니다.
+    2. **작업 특화성:** Python Traceback·코드 버그 원인 파악에 최적화된 7B 코드 전용 Instruct 모델입니다(`Qwen3` 계열에는 7~8B Coder 전용 모델이 부재).
+    3. **경량성 & 즉시 응답:** GGUF(`Q4_K_M`) 양자화 시 ~4.7GB로 **로컬 8GB VRAM GPU(Ollama)에서도 1~2초대 추론**이 가능합니다.
+    4. **JSON 안정성 & 변환 신뢰성:** `<think>` 태그 간섭 없이 엄격한 JSON 출력에 유리하며, Unsloth 공식 4-bit + GGUF 변환이 검증되어 학습→서빙 파이프라인 리스크가 가장 낮습니다.
 
 ---
 
