@@ -25,7 +25,11 @@ from .github_analyzer import (
     verify_github_progress,
 )
 from .leaderboard import upsert_leaderboard_entry
-from .repo_scanner import RepoQuestionRequest, RepoQuestionResponse, scan_public_github_repo
+from .repo_scanner import (
+    RepoQuestionRequest,
+    RepoQuestionResponse,
+    scan_public_github_repo,
+)
 from .reviewer import get_senior_review
 from .schemas import (
     HealthResponse,
@@ -147,11 +151,12 @@ async def post_github_verify(
 
 @app.post("/api/repo/first-question", response_model=RepoQuestionResponse)
 @limiter.limit("20/hour")
-async def post_repo_first_question(
+def post_repo_first_question(
     request: Request, body: RepoQuestionRequest
 ) -> RepoQuestionResponse:
+    """동기 def 라우트: 블로킹 GitHub HTTP 호출을 스레드풀에서 실행해 이벤트 루프 정지를 막는다."""
     _ = request
     try:
-        return scan_public_github_repo(body.repo)
+        return scan_public_github_repo(body.repo, exclude_ids=body.exclude_ids)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

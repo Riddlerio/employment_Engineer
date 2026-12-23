@@ -1,181 +1,204 @@
+/**
+ * 1단계 안전한 최소판 프론트엔드 코어 유틸.
+ * - 브라우저 자체 GitHub 스캐너 제거: 백엔드(/api/repo/first-question)만 호출하고,
+ *   오류 시 정확한 이유 안내 + 즉시 연습 가능한 샘플 함수 문제를 제공한다.
+ * - 사용자가 직접 쓴 면접 답변을 localStorage에 저장하고, 익명 이벤트 4종을 기록한다.
+ */
 import { API_BASE_URL } from './apiClient';
+
+export interface OfficialDocRef {
+  title: string;
+  url: string;
+}
+
+export interface InterviewWatchpoint {
+  topic: string;
+  summary: string;
+  reference_example: string;
+}
 
 export interface RepoQuestionData {
   repo: string;
+  commit_sha: string;
+  function_id: string;
+  function_name: string;
   file_path: string;
-  line_number: number;
-  rule_id: string;
-  title: string;
-  prompt: string;
-  code_lines: string[];
   start_line: number;
-  fix_line_in_snippet: number;
-  options: string[];
-  answer_idx: number;
-  why_it_matters: string;
-  interviewer_question: string;
-  defense_points: string[];
+  end_line: number;
   source_url: string;
+  code_lines: string[];
+  question_prompt: string;
+  checklist_items: string[];
+  follow_up_question: string;
+  watchpoint: InterviewWatchpoint | null;
+  official_doc: OfficialDocRef;
+  secret_warnings: string[];
+  has_more_functions: boolean;
 }
 
-function decodeBase64Utf8(b64: string): string {
-  const bin = atob(b64.replace(/\s/g, ''));
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+export interface SavedInterviewNote {
+  id: string;
+  repo: string;
+  function_name: string;
+  location: string;
+  source_url: string;
+  my_answer: string; // AI 대본이 아닌 사용자가 직접 쓰고 다듬은 답변
+  saved_at: string;
 }
 
-function extractSnippet(source: string, targetLine: number, radius = 4) {
-  const all = source.split(/\r?\n/);
-  const startIdx = Math.max(0, targetLine - 1 - radius);
-  const endIdx = Math.min(all.length, targetLine + radius);
-  return {
-    code_lines: all.slice(startIdx, endIdx),
-    start_line: startIdx + 1,
-    fix_line_in_snippet: targetLine - startIdx,
-  };
-}
+const NOTES_STORAGE_KEY = 'hotfix_my_interview_notes_v2';
+const EVENTS_STORAGE_KEY = 'hotfix_stage1_events_v1';
 
-function scanPythonFallback(source: string, filePath: string) {
-  const lines = source.split(/\r?\n/);
-  for (let i = 0; i < lines.length; i++) {
-    const trimmed = lines[i].trim();
-    const nextTrimmed = (lines[i + 1] ?? '').trim();
+/** 서버 미실행·오류·바로 체험용 샘플 Python 함수 문제. */
+export const SAMPLE_DRILL_QUESTION: RepoQuestionData = {
+  repo: 'sample/ai-summary-worker',
+  commit_sha: 'sample01',
+  function_id: 'app/summary_client.py:fetch_summary',
+  function_name: 'fetch_summary',
+  file_path: 'app/summary_client.py',
+  start_line: 12,
+  end_line: 22,
+  source_url: 'https://requests.readthedocs.io/en/latest/user/quickstart/#timeouts',
+  code_lines: [
+    'def fetch_summary(article_url: str, max_chars: int = 300) -> str:',
+    '    if not article_url.startswith("https://"):',
+    '        return ""',
+    '    resp = requests.post(',
+    '        "https://api.example.com/summarize",',
+    '        json={"url": article_url, "limit": max_chars},',
+    '    )',
+    '    if resp.status_code != 200:',
+    '        return ""',
+    '    return resp.json().get("summary", "")',
+  ],
+  question_prompt:
+    '`fetch_summary` 함수는 무엇을 입력받아 무엇을 돌려주나요? 그리고 외부 서버가 응답하지 않거나 비정상 JSON을 돌려주면 어떻게 동작하는지 내 말로 1~3문장으로 설명해 보세요.',
+  checklist_items: [
+    '입력 인자: article_url, max_chars (기본값 300)',
+    '반환 동작: 정상 응답(200)이면 summary 문자열을 반환, 그 외에는 빈 문자열("") 반환',
+    '제어 흐름: URL 접두사 및 상태 코드 조건 분기 있음, 함수 내부에 try/except 없음 (네트워크·JSON 오류는 호출부로 전파)',
+    '추가 확인 지점: 외부 HTTP 호출 제한 시간(timeout) 확인 지점',
+  ],
+  follow_up_question:
+    '`fetch_summary`에서 외부 API가 30초 이상 무응답이거나 JSON 파싱이 실패하면 현재 코드 기준 어떤 결과가 나오나요? 부족한 점이 있다면 어떻게 보완하겠다고 사실대로 설명해 보세요.',
+  watchpoint: {
+    topic: '외부 HTTP 호출 제한 시간(timeout) 확인 지점',
+    summary: 'requests 호출에 timeout이 없으면 외부 서버 무응답 시 요청이 오래 묶일 수 있습니다.',
+    reference_example:
+      '# 참고 예시 (connect/read 제한 시간 명시)\nresp = requests.post(url, json=payload, timeout=10.0)',
+  },
+  official_doc: {
+    title: 'Requests 공식 문서 — Timeouts',
+    url: 'https://requests.readthedocs.io/en/latest/user/quickstart/#timeouts',
+  },
+  secret_warnings: [],
+  has_more_functions: false,
+};
 
-    // Rule 1: Swallowed exception (except ...: followed by pass / continue)
-    if (/^except(\s+Exception)?\s*:$/.test(trimmed) && /^(pass|continue)$/.test(nextTrimmed)) {
-      const ln = i + 1;
-      return {
-        line: ln,
-        rule_id: 'swallowed_exception',
-        title: '예외 삼킴(silent pass)으로 장애 원인 추적 불가',
-        prompt: `\`${filePath}\` L${ln}에서 예외를 로깅 없이 삼키고 있습니다. 버그 라인을 탭하고 안전한 처리 코드를 선택하세요.`,
-        options: [
-          "except Exception as exc: logger.warning('handled error: %s', exc)",
-          'except: pass  # 모든 에러를 조용히 무시',
-          'except BaseException: return None',
-        ],
-        answer_idx: 0,
-        why_it_matters: '에러를 로그 없이 삼키면 프로덕션에서 조용한 데이터 유실이나 원인 불명 장애로 이어집니다.',
-        interviewer_question: `${filePath} L${ln}에서 예외를 무시(pass)한 의도는 무엇이며, 운영 환경에서 이 오류를 어떻게 추적할 수 있나요?`,
-        defense_points: [
-          '구체적인 예외 타입을 명시하고 logger.warning/exception으로 구조화 로깅을 남김',
-          '폴백이 필요한 경로라도 실패 메트릭을 집계해 장애 징후를 모니터링',
-        ],
-      };
-    }
-
-    // Rule 2: HTTP call missing timeout=
-    if (/(requests\.(get|post|put|delete)|httpx\.(get|post)|urlopen)\(/.test(trimmed) && !/timeout\s*=/.test(trimmed)) {
-      const ln = i + 1;
-      return {
-        line: ln,
-        rule_id: 'missing_http_timeout',
-        title: '외부 HTTP 호출에 timeout 미지정 (무한 대기 위험)',
-        prompt: `\`${filePath}\` L${ln}의 외부 네트워크 호출에 timeout이 빠져 워커가 블로킹될 수 있습니다. 라인을 탭하고 패치하세요.`,
-        options: [
-          `${trimmed.replace(/\)$/, ', timeout=10.0)')}`,
-          '# 네트워크 지연을 고려해 timeout=None 유지',
-          'time.sleep(60)  # 수동 대기 후 재시도',
-        ],
-        answer_idx: 0,
-        why_it_matters: '외부 API 무응답 시 timeout이 없으면 워커 스레드가 고갈되어 전체 서버 장애로 번집니다.',
-        interviewer_question: `${filePath} L${ln}의 외부 API가 30초 이상 무응답일 때 서버 장애를 어떻게 막았나요?`,
-        defense_points: [
-          '모든 외부 I/O 호출에 명시적 timeout(예: 10초)을 설정해 리소스 고갈 방지',
-          '타임아웃 시 제한된 재시도(지수 백오프) 또는 안전한 폴백 응답 반환',
-        ],
-      };
-    }
-  }
-  return null;
-}
-
-export async function fetchFirstRepoQuestion(repoInput: string): Promise<RepoQuestionData> {
+/** 백엔드(/api/repo/first-question)에 공개 Python 레포 분석을 요청한다. */
+export async function fetchFirstRepoQuestion(
+  repoInput: string,
+  excludeIds: string[] = []
+): Promise<RepoQuestionData> {
   const clean = repoInput
     .trim()
     .replace(/^https?:\/\/github\.com\//, '')
     .replace(/\/$/, '');
 
-  // 1. Prefer FastAPI Python AST scanner when backend(8000) is running
-  try {
-    const res = await fetch(`${API_BASE_URL}/api/repo/first-question`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ repo: clean }),
-    });
-    if (res.ok) return (await res.json()) as RepoQuestionData;
-  } catch {
-    // Fallback to direct public GitHub API scan in browser
-  }
-
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(clean)) {
     throw new Error("공개 GitHub 레포는 'owner/repo' 형식으로 입력해 주세요.");
   }
 
-  const metaRes = await fetch(`https://api.github.com/repos/${clean}`, {
-    headers: { Accept: 'application/vnd.github+json' },
-  });
-  if (!metaRes.ok) throw new Error(`공개 레포를 찾지 못했습니다 (${clean}).`);
-  const meta = (await metaRes.json()) as { default_branch?: string };
-  const branch = meta.default_branch || 'main';
-
-  const treeRes = await fetch(
-    `https://api.github.com/repos/${clean}/git/trees/${branch}?recursive=1`,
-    { headers: { Accept: 'application/vnd.github+json' } }
-  );
-  if (!treeRes.ok) throw new Error('레포 파일 트리를 불러오지 못했습니다.');
-  const treeData = (await treeRes.json()) as {
-    tree?: Array<{ path: string; type: string; size?: number }>;
-  };
-
-  const pyFiles = (treeData.tree ?? [])
-    .filter(
-      (f) =>
-        f.type === 'blob' &&
-        f.path.endsWith('.py') &&
-        !f.path.toLowerCase().includes('test') &&
-        (f.size ?? 0) < 40000
-    )
-    .slice(0, 10);
-
-  if (pyFiles.length === 0) {
-    throw new Error(`\`${clean}\`에서 분석할 Python(.py) 파일을 찾지 못했습니다.`);
-  }
-
-  for (const f of pyFiles) {
-    const fileRes = await fetch(
-      `https://api.github.com/repos/${clean}/contents/${f.path}?ref=${branch}`,
-      { headers: { Accept: 'application/vnd.github+json' } }
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}/api/repo/first-question`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ repo: clean, exclude_ids: excludeIds }),
+    });
+  } catch {
+    throw new Error(
+      '분석 서버(FastAPI 8000)에 연결할 수 없습니다. 아래 [샘플 함수로 바로 연습하기]를 눌러 체험해 보세요.'
     );
-    if (!fileRes.ok) continue;
-    const fileObj = (await fileRes.json()) as { content?: string };
-    if (!fileObj.content) continue;
-    const src = decodeBase64Utf8(fileObj.content);
-    const hit = scanPythonFallback(src, f.path);
-    if (hit) {
-      const snip = extractSnippet(src, hit.line);
-      return {
-        repo: clean,
-        file_path: f.path,
-        line_number: hit.line,
-        rule_id: hit.rule_id,
-        title: hit.title,
-        prompt: hit.prompt,
-        code_lines: snip.code_lines,
-        start_line: snip.start_line,
-        fix_line_in_snippet: snip.fix_line_in_snippet,
-        options: hit.options,
-        answer_idx: hit.answer_idx,
-        why_it_matters: hit.why_it_matters,
-        interviewer_question: hit.interviewer_question,
-        defense_points: hit.defense_points,
-        source_url: `https://github.com/${clean}/blob/${branch}/${f.path}#L${hit.line}`,
-      };
-    }
   }
 
-  throw new Error(
-    `상위 ${pyFiles.length}개 Python 파일에서 고정밀 결함 패턴이 발견되지 않았습니다. 다른 공개 Python 레포를 넣어보세요.`
-  );
+  if (!res.ok) {
+    let detail = '레포 분석 중 오류가 발생했습니다.';
+    try {
+      const errBody = (await res.json()) as { detail?: string };
+      if (errBody.detail) detail = errBody.detail;
+    } catch {
+      // 기본 메시지 유지
+    }
+    throw new Error(detail);
+  }
+
+  return (await res.json()) as RepoQuestionData;
+}
+
+/** localStorage에서 사용자가 직접 쓴 면접 노트 목록을 불러온다. */
+export function loadInterviewNotes(): SavedInterviewNote[] {
+  try {
+    const raw = localStorage.getItem(NOTES_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as SavedInterviewNote[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 사용자가 다듬은 자기 답변을 localStorage 면접 노트에 저장한다. */
+export function saveInterviewNote(q: RepoQuestionData, myAnswer: string): SavedInterviewNote[] {
+  const existing = loadInterviewNotes();
+  const id = `${q.repo}:${q.function_id}`;
+  const note: SavedInterviewNote = {
+    id,
+    repo: q.repo,
+    function_name: q.function_name,
+    location: `${q.file_path}:L${q.start_line}-L${q.end_line}`,
+    source_url: q.source_url,
+    my_answer: myAnswer.trim(),
+    saved_at: new Date().toISOString().slice(0, 10),
+  };
+  const updated = [note, ...existing.filter((n) => n.id !== id)].slice(0, 30);
+  try {
+    localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(updated));
+  } catch {
+    // storage full 무시
+  }
+  return updated;
+}
+
+/** 익명 측정 이벤트 4종(analyze_start, answer_submit, note_save, revisit_7d)을 로컬에 기록한다. */
+export function trackStage1Event(
+  eventName: 'analyze_start' | 'answer_submit' | 'note_save' | 'revisit_7d'
+): void {
+  try {
+    const raw = localStorage.getItem(EVENTS_STORAGE_KEY);
+    const data = raw
+      ? (JSON.parse(raw) as { firstVisit?: string; counts?: Record<string, number> })
+      : {};
+    const now = Date.now();
+    const counts = data.counts ?? {};
+
+    // 최초 방문 후 24시간~7일 이내 재방문 시 revisit_7d 자동 기록
+    if (eventName === 'revisit_7d') {
+      if (!data.firstVisit) {
+        localStorage.setItem(
+          EVENTS_STORAGE_KEY,
+          JSON.stringify({ firstVisit: String(now), counts })
+        );
+        return;
+      }
+      const elapsedDays = (now - Number(data.firstVisit)) / (1000 * 60 * 60 * 24);
+      if (elapsedDays < 1 || elapsedDays > 7) return;
+    }
+
+    counts[eventName] = (counts[eventName] ?? 0) + 1;
+    localStorage.setItem(
+      EVENTS_STORAGE_KEY,
+      JSON.stringify({ firstVisit: data.firstVisit ?? String(now), counts })
+    );
+  } catch {
+    // 저장 불가 환경 무시
+  }
 }

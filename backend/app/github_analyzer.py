@@ -54,6 +54,12 @@ def fetch_github_snapshot(repo: str) -> GitHubSnapshotResponse:
     base = f"https://api.github.com/repos/{clean}"
 
     with httpx.Client(timeout=10.0, headers=headers) as client:
+        # 보안 게이트: 비공개(private) 레포는 토큰 권한과 무관하게 즉시 거절
+        meta_res = client.get(base)
+        meta_res.raise_for_status()
+        if meta_res.json().get("private") is True:
+            raise ValueError("비공개(private) 레포는 보안상 지원하지 않습니다.")
+
         commits_res = client.get(f"{base}/commits", params={"per_page": 1})
         commits_res.raise_for_status()
         commit_obj = (commits_res.json() or [{}])[0]
